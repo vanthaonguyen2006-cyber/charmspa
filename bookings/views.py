@@ -175,14 +175,7 @@ def booking_customer_list(request):
     trang_thai_filter = request.GET.get('trang_thai', '')
     khach_hang = None
 
-    # Lấy danh sách các ngày đã khóa để truyền ra template chặn lịch khi mở modal đổi lịch.
-    locked_dates = list(
-        NgayHoatDong.objects.filter(trang_thai='Đã khóa')
-        .values_list('ngay', flat=True)
-    )
-    locked_dates_str = [d.strftime('%Y-%m-%d') if hasattr(d, 'strftime') else str(d) for d in locked_dates]
-
-    # Phân quyền dữ liệu danh sách (nội bộ xem hết, khách xem lịch của mình)
+    # Phân quyền dữ liệu danh sách (nội bộ xem hết, khách xem lịch của mình).
     if is_staff_portal_user(request.user):
         lich_hen_list = LichHen.objects.select_related('ma_dv', 'ma_kh').exclude(trang_thai='Đã xóa').order_by('-ngay_hen')
     else:
@@ -193,7 +186,7 @@ def booking_customer_list(request):
         except TaiKhoan.DoesNotExist:
             lich_hen_list = LichHen.objects.none()
 
-    # Lọc danh sách theo tab trạng thái active / completed / cancelled
+    # Lọc danh sách theo tab trạng thái active / completed / cancelled.
     if trang_thai_filter:
         if trang_thai_filter == 'active':
             lich_hen_list = lich_hen_list.filter(trang_thai__in=['Đã đặt', 'Đã xác nhận'])
@@ -202,14 +195,10 @@ def booking_customer_list(request):
         elif trang_thai_filter == 'cancelled':
             lich_hen_list = lich_hen_list.filter(trang_thai='Đã hủy')
 
-    dich_vu_list = DichVu.objects.all()
-
     return render(request, 'bookings/customer_list.html', {
         'lich_hen_list': lich_hen_list,
-        'dich_vu_list': dich_vu_list,
         'current_filter': trang_thai_filter,
         'khach_hang': khach_hang,
-        'locked_dates_json': locked_dates_str,
         **get_staff_context(request)
     })
 
@@ -217,7 +206,7 @@ def booking_customer_list(request):
 # Xem chi tiết 1 lịch hẹn phía khách
 @user_passes_test(lambda u: get_user_role(u) is not None, login_url='/accounts/dang_nhap/')
 def booking_customer_detail(request, ma_lh):
-    # Banner hồ sơ trong customer_base_pro cần biến khach_hang.
+
     khach_hang = KhachHang.objects.select_related('ma_tk__user').filter(
         ma_tk__user=request.user
     ).first()
@@ -245,7 +234,6 @@ def booking_customer_detail(request, ma_lh):
 @login_required(login_url='/accounts/dang_nhap/')
 def booking_customer_success(request):
     last_code = request.session.get('last_booking_code')
-
     lich_hen = None
 
     # Chỉ lấy đúng lịch hẹn trùng mã session và thuộc user đang đăng nhập.
@@ -527,6 +515,7 @@ def manage_activity_days(request):
             if not ly_do:
                 form.add_error('nhap_ly_do', 'Vui lòng nhập lý do chi tiết.')
             else:
+                # Mở transaction nguyên tử (atomic) để nhóm các thao tác đọc-khóa-ghi DB.
                 with transaction.atomic():
                     # Chặn khóa trùng nếu có bất kỳ ngày nào trong khoảng đã 'Đã khóa'.
                     locked = NgayHoatDong.objects.select_for_update().filter(
@@ -547,6 +536,7 @@ def manage_activity_days(request):
                             # Khóa lần lượt từng ngày từ start_date đến end_date.
                             days = (end_date - start_date).days + 1
                             for i in range(days):
+                                # Tính ngày cụ thể của vòng lặp hiện tại.
                                 current_date = start_date + timedelta(days=i)
                                 obj, created = NgayHoatDong.objects.get_or_create(
                                     ngay=current_date,
@@ -798,20 +788,8 @@ def booking_staff_list(request):
         lh.staff_assignees_missing = max(0, (lh.so_luong_khach or 1) - len(unique_staff))
         lh.staff_fully_assigned = lh.staff_assignees_missing == 0
 
-    # Dữ liệu dành cho popup Đổi lịch ở staff_list.html
-    dich_vu_list = DichVu.objects.all()
-    locked_dates = NgayHoatDong.objects.filter(
-        trang_thai='Đã khóa'
-    ).values_list('ngay', flat=True)
-    locked_dates_json = json.dumps([
-        d.strftime('%Y-%m-%d') if hasattr(d, 'strftime') else str(d)
-        for d in locked_dates
-    ])
-
     return render(request, 'bookings/staff_list.html', {
         'lich_hen_list': lich_hen_list,
-        'dich_vu_list': dich_vu_list,
-        'locked_dates_json': locked_dates_json,
         'current_filter': trang_thai_filter,
         **get_staff_context(request)
     })
@@ -992,7 +970,7 @@ def booking_admin_delete(request, ma_lh):
 
 # Tách số phút thời lượng từ dịch vụ (mặc định 150 phút)
 def _thoi_luong_phut(lich_hen):
-    """Đọc số phút từ thoi_luong (int, Decimal hoặc chuỗi '150 phút')."""
+    # Tìm chuỗi chữ số liên tiếp đầu tiên (\d+) bên trong str(value or '').
     value = getattr(lich_hen.ma_dv, 'thoi_luong', None)
     matched = re.search(r'\d+', str(value or ''))
     return max(1, int(matched.group())) if matched else 150
@@ -1070,6 +1048,7 @@ def assign_staff_to_booking(request, ma_lh):
             ma_tk__vai_tro=ROLE_STAFF,
             ma_tk__user__is_active=True,
         ))
+        # Dựng dict by_id ánh xạ chuỗi khóa chính str(nv.pk) tới đối tượng NhanVien.
         by_id = {str(nv.pk): nv for nv in nhan_vien}
         if len(by_id) != len(selected_ids):
             messages.error(request, 'Chỉ được phân công nhân viên có tài khoản đang hoạt động. Vui lòng chọn lại.')
