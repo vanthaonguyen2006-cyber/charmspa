@@ -124,7 +124,7 @@ document.addEventListener('DOMContentLoaded', () => {
     <div class="table-scroll"><table><thead><tr><th>Mã lịch hẹn</th><th>Khách hàng</th><th>Dịch vụ</th><th>Ngày hẹn</th><th>Giờ</th><th>Số khách</th><th>Nhân viên</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
       <tbody id="staffBookingRows">
         {% for lh in lich_hen_list %}
-        <!-- Một dòng lịch hẹn -->
+        <!-- Hàng lịch hẹn gắn sẵn các thuộc tính data-* (ngày, dịch vụ, trạng thái, nhân viên, từ khóa) phục vụ JS lọc và tìm kiếm nhanh -->
         <tr class="staff-booking-row" data-date="{{ lh.ngay_hen|date:'Y-m-d' }}" data-service="{{ lh.ma_dv.ten_dich_vu }}" data-status="{{ lh.trang_thai }}" data-staff="{{ lh.staff_assignees_names|escape }}" data-assigned="{% if lh.staff_fully_assigned %}1{% else %}0{% endif %}" data-search="{{ lh.ma_lh }} {{ lh.ma_kh.ho_ten }} {{ lh.so_dien_thoai_lien_he|default:lh.ma_kh.ma_tk.so_dien_thoai|default:'' }}">
           <td class="code">#{{ lh.ma_lh }}</td>
           <td><div class="name">{{ lh.ma_kh.ho_ten }}</div><div class="phone">{{ lh.so_dien_thoai_lien_he|default:lh.ma_kh.ma_tk.so_dien_thoai|default:'---' }}</div></td>
