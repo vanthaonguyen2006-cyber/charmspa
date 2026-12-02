@@ -126,7 +126,7 @@ def customer_feedback_create(request):
     # Lấy đúng hồ sơ khách hàng liên kết với tài khoản hiện tại
     khach_hang = _get_current_customer(request)
 
-    # Không thêm messages.error mỗi lần tải trang để tránh thông báo bị lặp
+    #kh phải khách hàng thì trả lại biểu mẫu trống kèm lỗi
     if not khach_hang:
         return render(
             request,
@@ -226,7 +226,7 @@ def customer_feedback_list(request):
     # LỌC THEO LOẠI PHIẾU
     # --------------------------------------------------------
 
-    # Hỗ trợ cả tên tham số URL cũ và mới
+    #lấy loại phiếu mà khách hàng đã chọn trên giao diện
     selected_type = request.GET.get(
         "loai_ph",
         request.GET.get("type", "")
