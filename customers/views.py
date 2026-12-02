@@ -38,7 +38,6 @@ from accounts.models import (
     is_customer_role,
     is_staff_portal_user,
     normalize_role,
-    sync_user_flags_with_role,
 )
 from services.models import DichVu, DichVuDaSuDung
 User = get_user_model()
@@ -318,15 +317,18 @@ def staff_customer_list_view(request):
         ma_tk__ngay_tao__date__lte=today,
     ).count()
 
-    # 8. Xuất CSV theo điều kiện lọc hiện tại
+    # 8. Xuất CSV
+    export_url = '?export=csv'
     if request.GET.get('export') == 'csv':
+        # Tạo một đối tượng phản hồi HTTP để gửi file CSV về trình duyệt.
         response = HttpResponse(
             content_type='text/csv; charset=utf-8-sig'
         )
+        #Thiết lập tiêu đề phản hồi để trình duyệt hiểu rằng nội dung này cần được tải xuống thành file.
         response['Content-Disposition'] = (
             'attachment; filename="danh_sach_khach_hang.csv"'
         )
-
+        # ghi dữ liệu định dạng csv và truyền vào biến response
         writer = csv.writer(response)
         writer.writerow([
             'Mã khách hàng',
@@ -372,10 +374,12 @@ def staff_customer_list_view(request):
 
     # 9. Phân trang: 6 khách hàng/trang
     paginator = Paginator(khach_hang_list, 6)
+    #Lấy dữ liệu của trang mà người dùng đang truy cập.
     page_obj = paginator.get_page(request.GET.get('page'))
 
     for kh in page_obj.object_list:
         kh.avatar_initials = _get_customer_initials(kh.ho_ten)
+        #Nếu khách hàng có hạng thành viên: lấy tên hạng qua kh.ma_tv.ten_hang, sau đó dùng slugify() để chuyển thành chuỗi phù hợp sử dụng trong css
         kh.tier_slug = (
             slugify(kh.ma_tv.ten_hang)
             if kh.ma_tv else 'moi'
@@ -386,25 +390,21 @@ def staff_customer_list_view(request):
 
     # 11. Giữ bộ lọc khi chuyển trang (làm sạch không để tham số cũ xuất hiện trên URL)
     query_params = request.GET.copy()
+    #xoá số trang hiênj tại
     query_params.pop('page', None)
+    #xoá export(không để tham số xuất CSV xuất hiện trong đường dẫn dùng cho phân trang.)
     query_params.pop('export', None)
     if 'trang_thai' in query_params and query_params['trang_thai'] not in ['hoat_dong', 'da_khoa']:
         query_params.pop('trang_thai', None)
     if 'ngay_tham_gia' in query_params and query_params['ngay_tham_gia'] not in valid_ngay_tham_gia:
         query_params.pop('ngay_tham_gia', None)
+    #Chuyển các tham số trong query_params thành chuỗi truy vấn URL.
     pagination_query = query_params.urlencode()
 
-    export_params = request.GET.copy()
-    export_params.pop('page', None)
-    export_params['export'] = 'csv'
-    if 'trang_thai' in export_params and export_params['trang_thai'] not in ['hoat_dong', 'da_khoa']:
-        export_params.pop('trang_thai', None)
-    if 'ngay_tham_gia' in export_params and export_params['ngay_tham_gia'] not in valid_ngay_tham_gia:
-        export_params.pop('ngay_tham_gia', None)
-    export_url = '?' + export_params.urlencode()
-
     # 12. Tạo danh sách số trang
+    #lấy số trang hiên tại
     current_page = page_obj.number
+    #lâ tổng số trang sau phân trang
     total_pages = paginator.num_pages
     page_items = []
 
@@ -421,10 +421,11 @@ def staff_customer_list_view(request):
         })
 
         start_page = max(2, current_page - 1)
+        #tránh hiện số trang quas tổng số trang dc phân
         end_page = min(total_pages - 1, current_page + 1)
 
         if start_page > 2:
-            page_items.append({'ellipsis': True})
+            page_items.append({'ellipsis': True}) #hiện ...
 
         for number in range(start_page, end_page + 1):
             page_items.append({
@@ -433,7 +434,7 @@ def staff_customer_list_view(request):
             })
 
         if end_page < total_pages - 1:
-            page_items.append({'ellipsis': True})
+            page_items.append({'ellipsis': True}) #hiện ...
 
         page_items.append({
             'number': total_pages,
@@ -490,6 +491,7 @@ def staff_account_detail_view(request, ma_tk):
     if not is_account_manager_user(request.user):
         raise PermissionDenied("Chức năng Quản trị người dùng chỉ dành cho Quản lý.")
 
+    #TRUY XUATS DỮ LIỆU
     tai_khoan = get_object_or_404(
         _website_accounts_queryset().select_related('user', 'ho_so_nhan_vien', 'ho_so_khach_hang'),
         ma_tk=ma_tk
@@ -518,15 +520,15 @@ def staff_account_detail_view(request, ma_tk):
 
     # Chuẩn hóa vai trò hiện tại của tài khoản mục tiêu
     vai_tro_hien_tai = normalize_role(tai_khoan.vai_tro) or ROLE_CUSTOMER
+    # có thể thay đổi
     can_change_role = vai_tro_hien_tai in ASSIGNABLE_ROLES
-    can_edit_target = True
 
     # Xác định trạng thái xem hay chỉnh sửa trực tiếp trên trang
     is_editing = (
         request.GET.get('edit') == '1'
         or request.GET.get('edit') == 'true'
         or request.method == 'POST'
-    ) and can_edit_target
+    )
 
     if request.method == 'POST':
         form = ChinhSuaTaiKhoanForm(
@@ -545,6 +547,7 @@ def staff_account_detail_view(request, ma_tk):
             ngay_sinh_moi = cleaned.get('ngay_sinh')
 
             try:
+                #Cập nật đồng bộ
                 with transaction.atomic():
                     # Cập nhật Email của Django User (KHÔNG thay đổi is_active)
                     user_obj.email = email_moi
@@ -555,20 +558,16 @@ def staff_account_detail_view(request, ma_tk):
                     tai_khoan.vai_tro = vai_tro_db
                     tai_khoan.save(update_fields=['so_dien_thoai', 'vai_tro'])
 
-                    # Đồng bộ hai cờ quyền Django theo vai trò mới
-                    sync_user_flags_with_role(user_obj)
 
                     # Cập nhật Họ tên, Giới tính, Ngày sinh vào hồ sơ tương ứng
                     if vai_tro_db in (ROLE_MANAGER, ROLE_STAFF):
-                        if not nhan_vien:
-                            nhan_vien = NhanVien.objects.filter(ma_tk=tai_khoan).first()
                         if nhan_vien:
                             nhan_vien.ho_ten = ho_ten_moi
                             nhan_vien.gioi_tinh = gioi_tinh_moi
                             if ngay_sinh_moi:
                                 nhan_vien.ngay_sinh = ngay_sinh_moi
                             nhan_vien.save(update_fields=['ho_ten', 'gioi_tinh', 'ngay_sinh'])
-                        else:
+                        else: #TẠO TK MOIWS
                             ma_nv_str = f"NV{user_obj.id:03d}"
                             suffix = 1
                             while NhanVien.objects.filter(ma_nv=ma_nv_str).exists():
@@ -582,8 +581,6 @@ def staff_account_detail_view(request, ma_tk):
                                 ngay_sinh=ngay_sinh_moi or date(2000, 1, 1),
                             )
                     else:
-                        if not khach_hang:
-                            khach_hang = KhachHang.objects.filter(ma_tk=tai_khoan).first()
                         if khach_hang:
                             khach_hang.ho_ten = ho_ten_moi
                             khach_hang.gioi_tinh = gioi_tinh_moi
@@ -665,7 +662,6 @@ def staff_account_detail_view(request, ma_tk):
         'ngay_sinh': current_ngay_sinh.strftime('%Y-%m-%d') if current_ngay_sinh else '',
         'vai_tro_display': vai_tro_hien_tai,
         'can_change_role': can_change_role,
-        'can_edit_target': can_edit_target,
         'avatar_initials': avatar_initials,
         'lich_su_list': lich_su_list,
         'is_editing': is_editing,
@@ -689,6 +685,7 @@ def staff_customer_detail_view(request, ma_kh):
 
     tai_khoan = khach_hang.ma_tk
     user = tai_khoan.user if tai_khoan else None
+    #Dòng này kiểm tra yêu cầu gửi lên có phải là AJAX hay không. Hỗ tợ popup Java
     is_ajax = (request.headers.get('x-requested-with') == 'XMLHttpRequest')
 
     if not tai_khoan:
@@ -995,6 +992,7 @@ def staff_account_list_view(request):
     tai_khoan_list = tai_khoan_list.order_by('-ngay_tao', '-ma_tk')
 
     # 3. Xuất file CSV
+    export_url = '?export=csv'
     if request.GET.get('export') == 'csv':
         response = HttpResponse(content_type='text/csv; charset=utf-8-sig')
         response['Content-Disposition'] = 'attachment; filename="danh_sach_tai_khoan.csv"'
@@ -1052,13 +1050,11 @@ def staff_account_list_view(request):
         username = tk.user.username if tk.user else 'TK'
         tk.avatar_initials = username[:2].upper()
         tk.normalized_vai_tro = normalize_role(tk.vai_tro) or tk.vai_tro
-        tk.can_change_role = tk.normalized_vai_tro in ASSIGNABLE_ROLES
         # Quản lý được khóa/mở khóa Nhân viên và Khách hàng (không tự khóa chính mình)
         tk.can_toggle_lock = (
             tk.normalized_vai_tro in (ROLE_STAFF, ROLE_CUSTOMER)
             and tk.user_id != request.user.id
         )
-        tk.can_edit_account = True
 
         nhan_vien = getattr(tk, 'ho_so_nhan_vien', None)
         khach_hang = getattr(tk, 'ho_so_khach_hang', None)
@@ -1081,10 +1077,7 @@ def staff_account_list_view(request):
     query_params.pop('export', None)
     pagination_query = query_params.urlencode()
 
-    export_params = request.GET.copy()
-    export_params.pop('page', None)
-    export_params['export'] = 'csv'
-    export_url = '?' + export_params.urlencode()
+
 
     # 7. Danh sách số trang
     current_page = page_obj.number
@@ -1208,9 +1201,6 @@ def staff_account_edit_view(request, ma_tk):
                     tai_khoan.so_dien_thoai = sdt_moi
                     tai_khoan.vai_tro = vai_tro_db
                     tai_khoan.save(update_fields=['so_dien_thoai', 'vai_tro'])
-
-                    # Đồng bộ hai cờ quyền Django theo vai trò
-                    sync_user_flags_with_role(user_bi_tac_dong)
 
                     # Cập nhật Họ và tên, Giới tính, Ngày sinh vào hồ sơ tương ứng
                     if vai_tro_db in (ROLE_MANAGER, ROLE_STAFF):

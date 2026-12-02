@@ -178,13 +178,11 @@
                                     </a>
 
                                     <!-- Nút Chỉnh sửa tài khoản & Phân quyền (Hình cây bút) -->
-                                    {% if tk.can_edit_account|default:True %}
-                                        <button type="button" class="customer-icon-button"
-                                                onclick="openEditAccountModal('{{ tk.ma_tk }}', '{{ tk.display_ho_ten|escapejs }}', '{{ tk.user.email|default:''|escapejs }}', '{{ tk.so_dien_thoai|escapejs }}', '{{ tk.normalized_vai_tro|default:tk.vai_tro|escapejs }}', '{{ tk.display_gioi_tinh|default:'Nam'|escapejs }}', '{{ tk.display_ngay_sinh|default:''|escapejs }}')"
-                                                title="Chỉnh sửa tài khoản & Phân quyền" aria-label="Chỉnh sửa">
-                                            <i data-lucide="pencil"></i>
-                                        </button>
-                                    {% endif %}
+                                    <button type="button" class="customer-icon-button"
+                                            onclick="openEditAccountModal('{{ tk.ma_tk }}', '{{ tk.display_ho_ten|escapejs }}', '{{ tk.user.email|default:''|escapejs }}', '{{ tk.so_dien_thoai|escapejs }}', '{{ tk.normalized_vai_tro|default:tk.vai_tro|escapejs }}', '{{ tk.display_gioi_tinh|default:'Nam'|escapejs }}', '{{ tk.display_ngay_sinh|default:''|escapejs }}')"
+                                            title="Chỉnh sửa tài khoản & Phân quyền" aria-label="Chỉnh sửa">
+                                        <i data-lucide="pencil"></i>
+                                    </button>
 
                                     {% if tk.can_toggle_lock|default:False %}
                                         {% if tk.user.is_active %}

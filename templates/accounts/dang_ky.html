@@ -39,21 +39,6 @@
                 <p>Trở thành thành viên của Charm Spa</p>
             </div>
 
-            <!-- Hiển thị thông báo Flash Message nếu có -->
-            {% if messages %}
-                <div class="auth-flash-wrap">
-                    {% for message in messages %}
-                        <div class="auth-flash-msg {% if 'error' in message.tags %}error{% else %}success{% endif %}" role="alert">
-                            <div class="auth-flash-content">
-                                <span>{% if 'error' in message.tags %}⚠️{% else %}✅{% endif %}</span>
-                                <span>{{ message }}</span>
-                            </div>
-                            <button type="button" class="auth-flash-close" onclick="this.parentElement.style.display='none'" aria-label="Đóng thông báo">&times;</button>
-                        </div>
-                    {% endfor %}
-                </div>
-            {% endif %}
-
             <!-- Hiển thị lỗi chung nếu form có vấn đề -->
             {% if form.non_field_errors %}
                 <div class="auth-flash-wrap">

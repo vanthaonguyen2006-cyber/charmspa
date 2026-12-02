@@ -48,19 +48,6 @@
                 <p>Đăng nhập để tiếp tục với không gian của bạn</p>
             </div>
 
-            {% if messages %}
-                <div class="auth-flash-wrap">
-                    {% for message in messages %}
-                        <div class="auth-flash-msg {% if 'error' in message.tags %}error{% else %}success{% endif %}" role="alert">
-                            <div class="auth-flash-content">
-                                <span>{% if 'error' in message.tags %}⚠️{% else %}✅{% endif %}</span>
-                                <span>{{ message }}</span>
-                            </div>
-                            <button type="button" class="auth-flash-close" onclick="this.parentElement.style.display='none'" aria-label="Đóng thông báo">&times;</button>
-                        </div>
-                    {% endfor %}
-                </div>
-            {% endif %}
 
             {% if error %}
                 <div class="auth-flash-wrap">
@@ -77,7 +64,7 @@
             <form method="POST">
                 {% csrf_token %}
 
-                <!-- Trường Email/SĐT/Username kèm icon (giữ lại dữ liệu đã nhập khi đăng nhập lỗi) -->
+                <!-- Trường Email/SĐT/Username (giữ lại dữ liệu đã nhập khi đăng nhập lỗi) -->
                 <div class="form-group">
                     <label>Tên đăng nhập</label>
                     <div class="input-with-icon">
@@ -92,7 +79,7 @@
                     </div>
                 </div>
 
-                <!-- Trường Mật khẩu kèm icon -->
+                <!-- Trường Mật khẩu  -->
                 <div class="form-group">
                     <label>Mật khẩu</label>
                     <div class="input-with-icon">

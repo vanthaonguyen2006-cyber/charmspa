@@ -91,7 +91,7 @@ def dang_xuat_view(request):
 
 @login_required(login_url='/accounts/dang_nhap/')
 def account_change_password_view(request):
-    """Đổi mk trang kh"""
+    """Đổi mk trang NV"""
     if request.user.is_superuser and request.user.is_staff:
         return redirect('/admin/')
     if not is_customer_role(request.user):
@@ -121,7 +121,7 @@ def account_change_password_view(request):
 
 @login_required(login_url='/accounts/dang_nhap/')
 def staff_change_password_view(request):
-    """Đổi mk trang nv"""
+    """Đổi mk trang KH"""
     if request.user.is_superuser and request.user.is_staff:
         return redirect('/admin/')
     if not is_staff_portal_user(request.user):

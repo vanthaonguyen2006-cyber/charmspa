@@ -203,3 +203,25 @@ class StaffAccountAddStaffViewTests(TestCase):
         form = mismatch_response.context['form']
         self.assertIn('Mật khẩu xác nhận không khớp.', form.errors.get('password2', []))
         self.assertFalse(user_model.objects.filter(username='nhanvien_mismatch').exists())
+
+    def test_account_detail_renders_and_validates_on_server(self):
+        manager_tk = TaiKhoan.objects.get(user=self.manager)
+        url = reverse('staff_account_detail', args=[manager_tk.ma_tk])
+
+        get_resp = self.client.get(url)
+        self.assertEqual(get_resp.status_code, 200)
+
+        bad_post = self.client.post(
+            url,
+            {
+                'ho_ten': '',
+                'so_dien_thoai': '123',
+                'email': 'not-an-email',
+                'gioi_tinh': 'Nam',
+                'vai_tro': ROLE_MANAGER,
+            },
+        )
+        self.assertEqual(bad_post.status_code, 200)
+        self.assertContains(bad_post, 'Họ và tên không được để trống.')
+        self.assertContains(bad_post, 'Số điện thoại không hợp lệ (phải từ 9 đến 11 chữ số).')
+        self.assertContains(bad_post, 'Địa chỉ email không đúng định dạng.')
