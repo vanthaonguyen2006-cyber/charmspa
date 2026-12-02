@@ -209,7 +209,7 @@
             data-original-date="{{ lich_hen.ngay_hen|date:'d/m/Y' }}"
             data-original-time="{{ lich_hen.gio_hen|time:'H:i' }}"
             data-original-service="{{ lich_hen.ma_dv.pk }}"
-            data-original-guests="{{ lich_hen.so_luong_khach }}" novalidate>
+            data-original-guests="{{ lich_hen.so_luong_khach }}" novalidate> <!-- Lưu giá trị gốc để cộng bù giường khi kiểm tra slot và khôi phục khi đóng modal -->
         {% csrf_token %}
         <div class="modal-header">
           <h5 class="modal-title"><i class="bi bi-calendar2-range me-2"></i>Đổi lịch hẹn #{{ lich_hen.ma_lh }}</h5>
@@ -250,7 +250,7 @@
                 </div>
                 <div class="col-md-7"><div class="staff-edit-panel">
                   <h6 class="staff-edit-heading">3. Khung giờ trống</h6>
-                  <div class="row g-2" id="staffDetailSlots"></div>
+                  <div class="row g-2" id="staffDetailSlots"></div> <!-- JS tự dựng các nút khung giờ trống tại đây -->
                   <small class="booking-inline-error" id="staffDetailTimeError" hidden></small>
                 </div></div>
               </div>
@@ -262,7 +262,7 @@
               <label>Số lượng khách</label><input type="number" name="so_luong_khach_moi" id="staffDetailGuests" min="1" max="10" value="{{ lich_hen.so_luong_khach }}" required>
               <small class="booking-inline-error" id="staffDetailGuestsError" hidden></small>
               <label>Ghi chú</label><textarea name="ghi_chu_moi" rows="3">{{ lich_hen.ghi_chu|default:'' }}</textarea>
-              <div class="staff-edit-summary"><small>TÓM TẮT THAY ĐỔI</small><strong id="staffDetailSummaryName">{{ lich_hen.ma_dv.ten_dich_vu }}</strong><p id="staffDetailSummaryLine"></p></div>
+              <div class="staff-edit-summary"><small>TÓM TẮT THAY ĐỔI</small><strong id="staffDetailSummaryName">{{ lich_hen.ma_dv.ten_dich_vu }}</strong><p id="staffDetailSummaryLine"></p></div> <!-- JS cập nhật tóm tắt lựa chọn hiện tại -->
             </div></div>
           </div>
         </div>
@@ -328,7 +328,7 @@ document.addEventListener('DOMContentLoaded', () => {
  // Chuyển đối tượng Date sang định dạng YYYY-MM-DD
  function iso(d) {return [d.getFullYear(), String(d.getMonth()+1).padStart(2,'0'), String(d.getDate()).padStart(2,'0')].join('-');}
 
- const picker = flatpickr(dateInput,{
+ const picker = flatpickr(dateInput,{ // Gắn lịch Flatpickr ngày mới, chặn ngày quá khứ và ngày bị khóa
    locale:'vn',
    dateFormat:'d/m/Y',
    minDate:'today',
@@ -342,7 +342,7 @@ document.addEventListener('DOMContentLoaded', () => {
  function summary(){const name=current?.dataset.name||'';document.getElementById('staffDetailSummaryName').textContent=name;document.getElementById('staffDetailSummaryLine').textContent=`${dateInput.value} · ${timeInput.value||'Chưa chọn giờ'} · ${current?.dataset.duration||150} phút · ${guests.value} khách`;}
 
  // Chọn một dịch vụ trong danh sách đổi lịch
- function choose(card){
+ function choose(card){ // Gán dịch vụ mới vào input ẩn, cập nhật chọn thẻ và tải lại khung giờ trống
    current = card;
    serviceId.value = card.dataset.id;
 
@@ -391,7 +391,7 @@ document.addEventListener('DOMContentLoaded', () => {
   layer.classList.add('show');layer.querySelector('.btn-close').focus({preventScroll:true});
  });
   // Gọi API kiểm tra số giường trống và dựng các ô khung giờ
-  async function renderSlots(){
+  async function renderSlots(){ // Gọi API kiểm tra số giường còn trống theo ngày/giờ/loại dịch vụ và dựng nút giờ
     const seq = ++serial;
     const pieces = dateInput.value.split('/');
     slots.replaceChildren();
@@ -424,7 +424,7 @@ document.addEventListener('DOMContentLoaded', () => {
         let left=Number(data.con_lai);
         if (!Number.isFinite(left)) throw new Error('Dữ liệu không hợp lệ');
         const originalType = cards.find(c => c.dataset.id === originalService)?.dataset.type;
-        if (dateInput.value === originalDate && time === originalTime && type === originalType) left += Number(originalGuests || 0);
+        if (dateInput.value === originalDate && time === originalTime && type === originalType) left += Number(originalGuests || 0); // Cộng bù số giường của chính lịch gốc nếu giữ nguyên ngày/giờ/loại
         const enough=left>=qty;
         btn.disabled=!enough;
         btn.querySelector('small').textContent=enough?`Còn ${left} giường`:`Còn ${Math.max(left,0)} giường`;
@@ -438,7 +438,7 @@ document.addEventListener('DOMContentLoaded', () => {
     summary();
   }
   guests.addEventListener('change',()=>{timeInput.value='';clearError('guests');renderSlots();});
-  form.addEventListener('submit',e=>{
+  form.addEventListener('submit',e=>{ // Kiểm tra hợp lệ ngày, số khách, khung giờ và dịch vụ trước khi gửi form
     ['date','time','guests'].forEach(clearError);
     let bad=false;
     if (!validDate()) {showError('date','Vui lòng chọn ngày hẹn hợp lệ, không ở quá khứ hoặc bị khóa.');bad=true;}
@@ -454,7 +454,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!picker.selectedDates.length && originalDate) dateInput.value=originalDate;
     renderSlots();
   });
-  editor.addEventListener('hidden.bs.modal',()=>{
+  editor.addEventListener('hidden.bs.modal',()=>{ // Khôi phục lại toàn bộ dữ liệu gốc khi đóng modal đổi lịch
     const old=cards.find(c=>c.dataset.id===originalService);
     if(old) {
       current=old;serviceId.value=originalService;
@@ -481,7 +481,7 @@ document.addEventListener('DOMContentLoaded', () => {
     <div class="modal-content">
       <form method="POST" action="{% url 'bookings:staff_booking_complete' lich_hen.ma_lh %}">
         {% csrf_token %}
-        <input type="hidden" name="booking_action" value="cancel">
+        <input type="hidden" name="booking_action" value="cancel"> <!-- Báo backend xử lý nhánh hủy lịch thay vì hoàn thành -->
         <div class="modal-header">
           <h5 class="modal-title" id="staffCancelTitle"><i class="bi bi-exclamation-triangle me-2"></i>Hủy lịch #{{ lich_hen.ma_lh }}</h5>
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
@@ -594,7 +594,7 @@ document.addEventListener('DOMContentLoaded', () => {
     select.addEventListener('change', syncOther);
     syncOther();
     const form = select.closest('form');
-    form.addEventListener('submit', event => {
+    form.addEventListener('submit', event => { // Chặn gửi nếu chưa chọn lý do
       if (!select.value) {
         event.preventDefault();
         trigger.focus();
@@ -679,7 +679,7 @@ document.addEventListener('DOMContentLoaded', function () {
     document.addEventListener('click', function (event) {
       if (!event.target.closest('.staff-assignee-dropdown')) closeAll();
     });
-    form.addEventListener('submit', function (event) {
+    form.addEventListener('submit', function (event) { // Chặn gửi nếu còn khách chưa chọn nhân viên
       const empty = [...form.querySelectorAll('.staff-assignee-native-select')].find(select => !select.value);
       if (empty) {
         event.preventDefault();

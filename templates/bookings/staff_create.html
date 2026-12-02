@@ -43,7 +43,6 @@
         {% csrf_token %}
         <!-- Các ô ẩn lưu mã khách hàng, mã dịch vụ và khung giờ đã chọn -->
         <input type="hidden" name="ma_kh" id="input_ma_kh" value="">
-
         <input type="hidden" name="ma_dv" id="input_ma_dv" value="">
         <input type="hidden" name="time_slot" id="input_time_slot" value="">
 
@@ -132,6 +131,7 @@
                     <div class="mb-3">
                         <label class="small fw-bold text-primary mb-1">Chọn nhanh từ danh sách khách hàng</label>
                         <div class="customer-dropdown-container">
+                            <!-- Ô hiển thị khách hàng đang chọn -->
                             <div class="customer-dropdown-toggle" id="dropdownToggleBtn" onclick="toggleCustomerDropdown()">
                                 <span id="dropdownSelectedText" class="text-muted">-- Chọn khách hàng đã có tài khoản --</span>
                                 <i class="bi bi-chevron-down small"></i>
@@ -143,6 +143,7 @@
                                 <div id="customerOptionsList">
                                     {% for kh in khach_hang_list %}
                                         <div class="customer-option-item"
+                                             <!-- Lưu các thuộc tính data để cho JS đọc nhanh và điền form-->
                                              data-id="{{ kh.pk }}"
                                              data-name="{{ kh.ho_ten }}"
                                              data-phone="{{ kh.ma_tk.so_dien_thoai|default:'' }}"
