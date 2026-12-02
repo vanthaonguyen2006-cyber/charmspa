@@ -80,39 +80,21 @@
     =========================================== -->
 
     <div class="staff-detail-layout">
-
-        <!-- ======================================
-             CỘT TRÁI: NỘI DUNG VÀ XỬ LÝ PHIẾU
-        ======================================= -->
-
         <main class="staff-detail-main">
-
-            <!-- ----------------------------------
-                 3.1. THÔNG TIN PHIẾU KHÁCH HÀNG
-            ----------------------------------- -->
-
             <section class="feedback-card staff-ticket-card">
-
-                <!-- Loại phiếu: Phản hồi hoặc Khiếu nại -->
                 <div class="feedback-type">
                     {{ ph.loai_ph }}
                 </div>
-
-                <!-- Tiêu đề phiếu -->
                 <h2 class="staff-ticket-title">
                     {{ ph.tieu_de }}
                 </h2>
-
-                <!-- Nội dung khách hàng gửi -->
                 <div class="staff-ticket-content">
                     <strong>NỘI DUNG KHÁCH HÀNG</strong>
-
                     <p>
                         {{ ph.noi_dung|linebreaksbr }}
                     </p>
                 </div>
 
-                <!-- Thông tin cơ bản của phiếu -->
                 <div class="staff-ticket-meta">
 
                     <div>
@@ -131,57 +113,37 @@
 
                 </div>
 
-                <!-- ----------------------------------
-                     TỆP ĐÍNH KÈM CỦA KHÁCH HÀNG
-                     Hiển thị tên và loại tệp đã tải lên.
-                ----------------------------------- -->
-
                 {% if tep_dinh_kem %}
-
                     <div class="staff-attachment-list">
-
                         {% for tep in tep_dinh_kem %}
-
-                            <div class="staff-attachment-item">
-
-                                <!-- Icon minh họa cho tệp -->
+                            <a class="staff-attachment-item"
+                               href="{% get_media_prefix %}{{ tep.duong_dan_tep }}"
+                               target="_blank"
+                               rel="noopener noreferrer"
+                               title="Nhấn để mở tệp đính kèm">
                                 <div class="staff-attachment-icon">
                                     ▤
                                 </div>
-
-                                <!-- Tên và định dạng tệp -->
                                 <div class="staff-attachment-info">
-
                                     <strong>
                                         {{ tep.ten_tep }}
                                     </strong>
-
                                     <small>
                                         {{ tep.loai_tep }}
                                     </small>
-
                                 </div>
-
-                                <!-- Ký hiệu tệp đính kèm -->
                                 <span class="staff-attachment-symbol">
-                                    ↓
+                                    ↗
                                 </span>
-
-                            </div>
-
+                            </a>
                         {% endfor %}
-
                     </div>
-
                 {% endif %}
-
             </section>
 
 
             <!-- ==================================
                  3.2. CẬP NHẬT TRẠNG THÁI VÀ GHI CHÚ
-                 Form được hiển thị trực tiếp trên trang,
-                 không cần mở popup.
             =================================== -->
 
             {% if ph.trang_thai_xu_ly != "Đã giải quyết" %}
@@ -189,41 +151,23 @@
                 <section class="feedback-card staff-update-card">
 
                     <h2>Cập nhật xử lý</h2>
-
-                    <!-- Form gửi trạng thái và ghi chú về Django -->
                     <form method="post"
                           action="{% url 'feedback:staff_feedback_detail' feedback_id=ph.ma_ph %}">
-
                         {% csrf_token %}
-
-                        <!-- action=update để View nhận biết thao tác cập nhật -->
                         <input type="hidden" name="action" value="update">
-
-                        <!-- ----------------------------------
-                             CHỌN TRẠNG THÁI
-                             Dùng radio để hiển thị thành hai ô
-                             lựa chọn nằm ngang như ảnh mẫu.
-                        ----------------------------------- -->
-
                         <!-- Trạng thái được tự động chuyển sang Đang xử lý khi Quản lý phân công -->
                         <div class="staff-status-group">
-
                             <label>Trạng thái hiện tại</label>
-
                             <div class="staff-status-options">
                                 <span class="staff-status-option">
                                     Đang xử lý
                                 </span>
                             </div>
-
                         </div>
-
-
                         <!-- ----------------------------------
                              NHẬP GHI CHÚ XỬ LÝ
                              Nội dung này sẽ được lưu vào lịch sử.
                         ----------------------------------- -->
-
                         <div class="staff-note-group">
 
                             <label for="staffNote">
@@ -244,7 +188,6 @@
                                 Thông báo dành cho khách hàng
                                 <span style="color:#888;font-weight:400">(Không bắt buộc)</span>
                             </label>
-
                             <textarea id="staffCustomerUpdateMessage"
                                       name="noi_dung_khach_hang"
                                       placeholder="Ví dụ: Nhân viên đang kiểm tra và xác minh thông tin liên quan đến phản hồi của bạn..."></textarea>
@@ -254,7 +197,6 @@
                             </p>
 
                         </div>
-
 
                         <!-- ----------------------------------
                              CHÂN FORM
@@ -273,7 +215,6 @@
                                 {% endif %}
                             </span>
 
-                            <!-- Nhấn nút này để gửi form POST về Django -->
                             <button type="submit" class="feedback-btn">
                                 Lưu cập nhật
                             </button>
@@ -339,30 +280,16 @@
         ======================================= -->
 
         <aside class="staff-detail-sidebar">
-
-
-            <!-- ----------------------------------
-                 3.3. THÔNG TIN KHÁCH HÀNG
-            ----------------------------------- -->
-
             <section class="feedback-card">
-
                 <h2>Khách hàng</h2>
-
-                <!-- Tên khách hàng lấy từ model KhachHang -->
                 <div class="staff-customer-name">
                     {{ customer.ho_ten|default:ph.ma_kh_id }}
                 </div>
-
-                <!-- Số điện thoại và email lấy qua TaiKhoan liên kết -->
                 <div class="staff-customer-contact">
-
                     <span>
                         Mã khách hàng: {{ ph.ma_kh_id }}
                     </span>
-
                     {% if customer.ma_tk %}
-
                         {% if customer.ma_tk.so_dien_thoai %}
                             <span>
                                 {{ customer.ma_tk.so_dien_thoai }}
@@ -374,21 +301,16 @@
                                 {{ customer.ma_tk.user.email }}
                             </span>
                         {% endif %}
-
                     {% endif %}
-
                 </div>
 
-                <!-- Thông tin nhân viên phụ trách -->
                 {% if phan_cong %}
-
                     <div class="staff-customer-contact">
                         <small>
                             Nhân viên phụ trách:
                             <strong>{{ phan_cong.ma_nv.ho_ten }}</strong>
                         </small>
                     </div>
-
                 {% endif %}
 
             </section>
@@ -493,7 +415,6 @@
 
 <!-- ==========================================
      4. POPUP HOÀN TẤT XỬ LÝ PHIẾU
-     Giao diện đồng bộ với popup hoàn tất của Admin.
 =========================================== -->
 
 <!-- Chỉ tạo popup khi phiếu hợp lệ và chưa giải quyết -->
@@ -507,27 +428,18 @@
 
     <!-- Khung popup -->
     <div class="feedback-modal-box">
-
-        <!-- Phần tiêu đề popup -->
         <div class="feedback-action-header">
-
-            <!-- Icon trang trí màu vàng -->
             <div class="feedback-action-icon">✦</div>
-
             <!-- Tên popup và mô tả -->
             <div class="feedback-action-heading">
-
                 <h2 id="staffCompleteTitle">
                     Hoàn tất xử lý phiếu
                 </h2>
-
                 <p>
                     Nội dung phản hồi sẽ được gửi đến khách hàng
                     và phiếu chuyển sang trạng thái Đã giải quyết.
                 </p>
-
             </div>
-
             <!-- Nút đóng popup -->
             <button type="button"
                     class="feedback-action-close"
@@ -535,79 +447,50 @@
                     aria-label="Đóng">
                 ×
             </button>
-
         </div>
-
-
-        <!-- Thẻ thông tin phiếu giống popup Admin -->
         <div class="feedback-action-summary">
-
             <div class="feedback-action-summary-top">
-
-                <!-- Mã phiếu -->
                 <span class="feedback-action-code">
                     #{{ ph.ma_ph }}
                 </span>
-
-                <!-- Tên khách hàng -->
                 <span class="feedback-action-customer">
                     {{ customer.ho_ten|default:ph.ma_kh_id }}
                 </span>
-
             </div>
-
-            <!-- Tiêu đề yêu cầu -->
             <p class="feedback-action-summary-title">
                 {{ ph.tieu_de }}
             </p>
-
         </div>
-
 
         <!-- Form gửi yêu cầu hoàn tất đến staff_feedback_detail -->
         <form method="post"
               class="feedback-action-form"
               action="{% url 'feedback:staff_feedback_detail' feedback_id=ph.ma_ph %}">
 
-            <!-- CSRF token bảo vệ form POST -->
             {% csrf_token %}
-
-            <!-- action=complete để View nhận biết đây là thao tác hoàn tất -->
             <input type="hidden" name="action" value="complete">
-
-            <!-- Nội dung phản hồi cuối cùng -->
             <label for="staffFinalResponse">
-
                 Nội dung phản hồi cho khách hàng
-
                 <span class="feedback-action-required">*</span>
-
             </label>
-
             <textarea id="staffFinalResponse"
                       name="noi_dung_phan_hoi"
                       rows="6"
                       required
                       placeholder="Nhập kết quả kiểm tra, hướng giải quyết và nội dung phản hồi cuối cùng cho khách hàng..."></textarea>
 
-            <!-- Giải thích điều gì sẽ xảy ra sau khi hoàn tất -->
             <p class="feedback-action-hint">
                 Sau khi xác nhận, phiếu chuyển sang “Đã giải quyết”.
                 Nội dung phản hồi sẽ được lưu vào lịch sử xử lý.
             </p>
 
-
             <!-- Hai nút dưới cùng -->
             <div class="feedback-action-footer">
-
-                <!-- Quay lại: chỉ đóng popup -->
                 <button type="button"
                         class="feedback-btn feedback-action-btn-back"
                         data-close-modal>
                     Quay lại
                 </button>
-
-                <!-- Xác nhận: gửi POST để hoàn tất phiếu -->
                 <button type="submit"
                         class="feedback-btn feedback-action-btn-complete">
                     Hoàn tất xử lý
@@ -686,7 +569,6 @@
 
     });
 
-    // Form phải gửi POST thật về Django để lưu database.
 </script>
 
 {% endblock %}

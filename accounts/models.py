@@ -119,16 +119,6 @@ def is_customer_role(user):
     return get_user_role(user) == ROLE_CUSTOMER
 
 
-def can_access_django_admin(user):
-    return bool(
-        user is not None
-        and getattr(user, "is_authenticated", False)
-        and user.is_active
-        and user.is_staff
-        and user.is_superuser
-    )
-
-
 def sync_user_flags_with_role(user):
     if user is None or user.is_superuser:
         return False

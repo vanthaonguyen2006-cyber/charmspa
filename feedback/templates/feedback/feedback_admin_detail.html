@@ -110,8 +110,15 @@
                     <div class="feedback-attachments">
                         {% for tep in tep_dinh_kem %}
                             <div class="feedback-attachment">
-                                <strong>{{ tep.ten_tep }}</strong>
-                                <div class="feedback-muted">{{ tep.loai_tep }}</div>
+                                <a href="/media/{{ tep.duong_dan_tep }}"
+                                   target="_blank"
+                                   rel="noopener noreferrer">
+                                    <strong>{{ tep.ten_tep }}</strong>
+                                </a>
+                                <div class="feedback-muted">
+                                    {{ tep.loai_tep }}
+                                </div>
+
                             </div>
                         {% endfor %}
                     </div>

@@ -77,58 +77,11 @@ def _nhan_vien_hien_tai(request):
 
     return nhan_vien
 
-# Lấy thông tin cho sidebar và header trong staff_base.html
-def _layout_context(request, is_admin):
-
-    # Nếu là giao diện Quản lý thì không cần lấy hồ sơ nhân viên
-    # Nếu là giao diện Nhân viên thì lấy hồ sơ đang đăng nhập
-    nhan_vien = None if is_admin else _nhan_vien_hien_tai(request)
-
-    # Xác định tên và vai trò hiển thị trên giao diện
-    if nhan_vien:
-        ten_hien_thi = nhan_vien.ho_ten
-        vai_tro_hien_thi = "Nhân viên"
-
-    else:
-        # Quản lý hoặc tài khoản chưa có hồ sơ nhân viên
-        ten_hien_thi = (
-            request.user.get_full_name()
-            or request.user.get_username()
-        )
-
-        vai_tro_hien_thi = "Quản lý" if is_admin else "Nhân viên"
-
-    # Tạo chữ viết tắt hiển thị trong avatar
-    initials = "".join(
-        tu[0] for tu in ten_hien_thi.split() if tu
-    )[:2].upper()
-
-    # Đếm tổng phiếu của Quản lý hoặc số phiếu được giao cho Nhân viên
-    if is_admin:
-        feedback_count = PhanHoiKhieuNai.objects.count()
-
-    elif nhan_vien:
-        ma_ph = _ma_ph_nhan_vien(nhan_vien.ma_nv)
-
-        feedback_count = PhanHoiKhieuNai.objects.filter(
-            ma_ph__in=ma_ph
-        ).count()
-
-    else:
-        feedback_count = 0
-
+# Chuẩn bị context chung cho giao diện Feedback
+def _layout_context(is_admin):
     return {
         "is_admin": is_admin,
         "active_menu": "feedback",
-        "staff_name": ten_hien_thi,
-        "staff_initials": initials or "?",
-
-        # Giữ nguyên tên biến staff_position để không phải sửa
-        # ngay các template staff_base.html đang sử dụng.
-        # Giá trị này giờ lấy từ vai trò nghiệp vụ, không lấy từ model.
-        "staff_position": vai_tro_hien_thi,
-
-        "feedback_count": feedback_count,
     }
 
 # Xác định nhân viên hiện đang phụ trách từng phiếu
@@ -179,7 +132,7 @@ def _loc_phan_hoi(request, mode="all", ma_nv=None):
     if tu_khoa:
         phan_hoi = phan_hoi.filter(
             Q(ma_ph__icontains=tu_khoa)
-            | Q(ma_kh_id__icontains=tu_khoa)
+            | Q(ma_kh__ma_kh__icontains=tu_khoa)
             | Q(tieu_de__icontains=tu_khoa)
             | Q(noi_dung__icontains=tu_khoa)
         )
@@ -213,18 +166,10 @@ def _loc_phan_hoi(request, mode="all", ma_nv=None):
         # Chỉ hiển thị phiếu bị đánh dấu không hợp lệ
         phan_hoi = phan_hoi.filter(tinh_hop_le="Không hợp lệ")
 
-    elif mode in ("staff", "resolved"):
-        # Nhân viên chỉ xem các phiếu được giao cho mình
-        phan_hoi = phan_hoi.filter(
-            ma_ph__in=_ma_ph_nhan_vien(ma_nv)
-        )
-
-        if mode == "resolved":
-            phan_hoi = phan_hoi.filter(
-                trang_thai_xu_ly="Đã giải quyết"
-            )
-        else:
-            phan_hoi = phan_hoi.filter(tinh_hop_le="Hợp lệ")
+    elif mode == "staff":
+        #Nhân viên chỉ xem các phiếu được giao cho mình
+        phan_hoi = phan_hoi.filter(ma_ph__in=_ma_ph_nhan_vien(ma_nv))
+        phan_hoi = phan_hoi.filter(tinh_hop_le="Hợp lệ")
 
     return phan_hoi
 
@@ -238,7 +183,6 @@ def _gan_phan_cong(phan_hoi):
 
     for ph in phieu_list:
         pc = ds_phan_cong.get(ph.ma_ph)
-
         ph.ma_nv_hien_tai = pc["ma_nv_id"] if pc else None
         ph.thoi_gian_phan_cong = pc["thoi_gian_pc"] if pc else None
         ph.thoi_gian_ket_thuc = pc["thoi_gian_ket_thuc"] if pc else None
@@ -321,7 +265,7 @@ def _danh_sach_view(request, is_admin, mode, title, subtitle):
     else:
         phan_hoi_thong_ke = PhanHoiKhieuNai.objects.none()
 
-    context = _layout_context(request, is_admin)
+    context = _layout_context(is_admin)
     context.update(_thong_ke_trang_thai(phan_hoi_thong_ke))
     context.update({
         "phan_hoi_list": phieu_tren_trang,
@@ -729,11 +673,6 @@ def admin_feedback_detail(request, feedback_id):
         "ma_nguoi_thuc_hien"
     ).order_by("ngay_thuc_hien")
 
-    # Lấy bản ghi lịch sử mới nhất để hiển thị thời gian cập nhật gần nhất
-    lich_su_moi_nhat = LichSuXuLy.objects.filter(
-        ma_ph=ph
-    ).order_by("-ngay_thuc_hien").first()
-
     # Tệp đính kèm
     tep_dinh_kem = TepDinhKem.objects.filter(
         ma_ph=ph
@@ -759,7 +698,7 @@ def admin_feedback_detail(request, feedback_id):
     ).order_by("ho_ten")
 
     # Context giao diện
-    context = _layout_context(request, True)
+    context = _layout_context(True)
 
     context.update({
         "ph": ph,
@@ -955,7 +894,7 @@ def staff_feedback_detail(request, feedback_id):
         loai_thao_tac="Hoàn tất xử lý"
     ).order_by("-ngay_thuc_hien").first()
 
-    context = _layout_context(request, False)
+    context = _layout_context(False)
     context.update({
         "ph": ph,
         "nhan_vien": nhan_vien,
@@ -1003,7 +942,7 @@ def admin_feedback_statistics(request):
     pct_da_giai_quyet = round(da_giai_quyet * 100 / tong_so, 1) if tong_so else 0
 
     # Đưa dữ liệu thống kê sang template
-    context = _layout_context(request, True)
+    context = _layout_context(True)
     context.update({
         "tong_so": tong_so,
         "phan_hoi_count": phan_hoi_count,
