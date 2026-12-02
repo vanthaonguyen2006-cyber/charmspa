@@ -28,13 +28,10 @@ manager_only = user_passes_test(is_manager_role, login_url='/accounts/dang_nhap/
 staff_portal_only = user_passes_test(is_staff_portal_user, login_url='/accounts/dang_nhap/')
 
 
-# Lấy tên, chữ viết tắt avatar, chức vụ và cờ quản lý cho template
 def get_staff_context(request):
-    """Lấy thông tin hiển thị theo vai trò nghiệp vụ, không dùng is_staff/is_superuser của Django Admin."""
     name = request.user.username if request.user.is_authenticated else 'Tài khoản'
     role = get_user_role(request.user)
     position = role or 'Tài khoản kỹ thuật'
-    # Nếu là Khách hàng thì ưu tiên lấy họ tên đầy đủ từ bảng KhachHang.
     if role == 'Khách hàng':
         kh = KhachHang.objects.filter(ma_tk__user=request.user).first()
         if kh and kh.ho_ten:
@@ -47,14 +44,11 @@ def get_staff_context(request):
         'is_manager': is_manager_role(request.user),
     }
 
-# Khách hàng tạo lịch hẹn mới
 @login_required(login_url='/accounts/dang_nhap/')
 def booking_customer_create(request):
-    # Chặn tài khoản không phải khách hàng truy cập
     if not is_customer_role(request.user):
         return HttpResponseForbidden("Chỉ tài khoản Khách hàng mới được đặt lịch tại trang này.")
 
-    # Lấy danh sách dịch vụ và danh sách ngày đang bị khóa
     dich_vu_list = DichVu.objects.all()
     locked_dates = list(
         NgayHoatDong.objects.filter(trang_thai='Đã khóa')
@@ -62,7 +56,6 @@ def booking_customer_create(request):
     )
     locked_dates_str = [d.strftime('%Y-%m-%d') if hasattr(d, 'strftime') else str(d) for d in locked_dates]
 
-    # Xử lý lưu lịch hẹn khi gửi form POST
     if request.method == 'POST':
         ma_dv = request.POST.get('ma_dv')
         ngay_hen = request.POST.get('ngay_hen')
@@ -73,8 +66,6 @@ def booking_customer_create(request):
 
         try:
             dich_vu = get_object_or_404(DichVu, pk=ma_dv)
-
-            # Chuẩn hóa định dạng ngày hẹn về YYYY-MM-DD
             ngay_check = datetime.today().strftime('%Y-%m-%d')
             if ngay_hen:
                 if '/' in ngay_hen:
@@ -83,14 +74,12 @@ def booking_customer_create(request):
                     date_obj = datetime.strptime(ngay_hen.strip(), '%Y-%m-%d').date()
                 ngay_check = date_obj.strftime('%Y-%m-%d')
 
-            # Chặn đặt lịch vào ngày spa đang khóa
             if ngay_check in locked_dates_str:
                 messages.error(request, "Ngày bạn chọn hiện đang đóng cửa (Nghỉ lễ/Bảo trì). Vui lòng chọn ngày khác.")
                 return redirect('bookings:booking_customer_create')
 
             so_luong_int = int(so_luong) if so_luong else 1
 
-            # Lấy tài khoản và tự tạo/cập nhật hồ sơ khách hàng
             tai_khoan_Obj = TaiKhoan.objects.get(user=request.user)
 
             khach_hang, _ = KhachHang.objects.get_or_create(
@@ -101,13 +90,11 @@ def booking_customer_create(request):
                 khach_hang.ho_ten = ho_ten
                 khach_hang.save()
 
-            # Lấy hoặc tạo bản ghi ngày hoạt động ở trạng thái Mở
             ngay_hd, _ = NgayHoatDong.objects.get_or_create(
                 ngay=ngay_check,
                 defaults={'ma_nhd': f'NHD-{ngay_check}', 'trang_thai': 'Mở'}
             )
 
-            # Sinh mã lịch hẹn mới, lưu DB và ghi mã vào session
             ma_lh_moi = f"LH-{random.randint(100000, 999999)}"
 
             LichHen.objects.create(
@@ -127,10 +114,11 @@ def booking_customer_create(request):
 
         except Exception as e:
             print("LỖI KHI ĐẶT LỊCH:", e)
+            # In đầy đủ stack trace ra console để dễ kiểm tra lỗi.
             traceback.print_exc()
             messages.error(request, f"Có lỗi xảy ra khi đặt lịch: {e}")
 
-    # Lấy thông tin khách hàng để điền sẵn form khi mở trang GET
+    # Lấy thông tin khách hàng để điền sẵn form
     tai_khoan = TaiKhoan.objects.filter(
         user=request.user
     ).first()
@@ -141,7 +129,6 @@ def booking_customer_create(request):
             ma_tk=tai_khoan
         ).first()
 
-    # Chuẩn bị họ tên, SĐT, email tự động điền vào form đặt lịch.
     ho_ten = (
         khach_hang.ho_ten
         if khach_hang and khach_hang.ho_ten
@@ -163,19 +150,18 @@ def booking_customer_create(request):
         'booking_customer_name': ho_ten,
         'booking_customer_phone': so_dien_thoai,
         'booking_customer_email': email,
-        'promo_ap_dung': _promo_hop_le_cho_booking(request),  # [THEM] Dữ liệu ưu đãi cho form
+        'promo_ap_dung': _promo_hop_le_cho_booking(request),
     }
 
     return render(request, 'bookings/customer_create.html', context)
 
 
-# Hiển thị danh sách lịch hẹn và lọc theo trạng thái
 @user_passes_test(lambda u: get_user_role(u) is not None, login_url='/accounts/dang_nhap/')
 def booking_customer_list(request):
+    # Đọc tham số lọc trạng thái trên url
     trang_thai_filter = request.GET.get('trang_thai', '')
     khach_hang = None
 
-    # Phân quyền dữ liệu danh sách (nội bộ xem hết, khách xem lịch của mình).
     if is_staff_portal_user(request.user):
         lich_hen_list = LichHen.objects.select_related('ma_dv', 'ma_kh').exclude(trang_thai='Đã xóa').order_by('-ngay_hen')
     else:
@@ -186,7 +172,7 @@ def booking_customer_list(request):
         except TaiKhoan.DoesNotExist:
             lich_hen_list = LichHen.objects.none()
 
-    # Lọc danh sách theo tab trạng thái active / completed / cancelled.
+
     if trang_thai_filter:
         if trang_thai_filter == 'active':
             lich_hen_list = lich_hen_list.filter(trang_thai__in=['Đã đặt', 'Đã xác nhận'])
@@ -203,16 +189,14 @@ def booking_customer_list(request):
     })
 
 
-# Xem chi tiết 1 lịch hẹn phía khách
 @user_passes_test(lambda u: get_user_role(u) is not None, login_url='/accounts/dang_nhap/')
 def booking_customer_detail(request, ma_lh):
-
     khach_hang = KhachHang.objects.select_related('ma_tk__user').filter(
         ma_tk__user=request.user
     ).first()
-
+    # Khởi tạo QuerySet
     lich_hen_qs = LichHen.objects.select_related('ma_dv', 'ma_kh__ma_tk__user', 'ma_nv').exclude(trang_thai='Đã xóa')
-    # Khách chỉ được xem lịch hẹn của tài khoản chính mình.
+
     if not is_staff_portal_user(request.user):
         lich_hen_qs = lich_hen_qs.filter(ma_kh__ma_tk__user=request.user)
     lich_hen = get_object_or_404(lich_hen_qs, ma_lh=ma_lh)
@@ -230,13 +214,12 @@ def booking_customer_detail(request, ma_lh):
     })
 
 
-# Hiển thị trang đặt lịch thành công từ mã lưu trong session
 @login_required(login_url='/accounts/dang_nhap/')
 def booking_customer_success(request):
+    # Lấy mã lịch hẹn vừa tạo từ request.session bằng khóa 'last_booking_code'.
     last_code = request.session.get('last_booking_code')
     lich_hen = None
 
-    # Chỉ lấy đúng lịch hẹn trùng mã session và thuộc user đang đăng nhập.
     if last_code:
         lich_hen = LichHen.objects.select_related(
             'ma_dv',
@@ -261,20 +244,16 @@ def booking_customer_success(request):
     })
 
 
-# Khách hàng hủy lịch (kiểm tra trạng thái, mốc trước 6 tiếng và lý do hủy)
 @login_required(login_url='/accounts/dang_nhap/')
 def booking_customer_cancel(request, ma_lh):
-    """Đổi trạng thái lịch thành Đã hủy, giữ bản ghi trong database."""
-    # Chỉ nhận POST (từ form/modal hủy lịch); truy cập GET thì quay về danh sách.
+
     if request.method != 'POST':
         return redirect('bookings:booking_customer_list')
 
-    # Tìm lịch theo ma_lh và bắt buộc thuộc tài khoản khách hàng đang đăng nhập.
     lich_hen = get_object_or_404(
         LichHen, ma_lh=ma_lh, ma_kh__ma_tk__user=request.user
     )
 
-    # Chặn hủy lịch đã kết thúc/hủy/xóa
     if lich_hen.trang_thai in ('Đã hủy', 'Hoàn thành', 'Đã xóa'):
         messages.error(request, 'Lịch hẹn này không thể hủy.')
         return redirect('bookings:booking_customer_list')
@@ -286,7 +265,6 @@ def booking_customer_cancel(request, ma_lh):
             ngay_gio_hen, timezone.get_current_timezone()
         )
 
-    # Nếu còn dưới 6 tiếng trước giờ hẹn thì không cho khách tự hủy.
     if ngay_gio_hen - timezone.now() < timedelta(hours=6):
         messages.error(
             request, 'Không thể hủy! Chỉ được hủy trước giờ hẹn ít nhất 6 tiếng.'
@@ -309,7 +287,6 @@ def booking_customer_cancel(request, ma_lh):
     messages.success(request, f'Đã hủy lịch #{lich_hen.ma_lh} thành công.')
     return redirect(reverse('bookings:booking_customer_list') + '?trang_thai=cancelled')
 
-
 # Đổi lịch hẹn (kiểm tra mốc 3 tiếng, ngày khóa và sức chứa giường)
 @user_passes_test(lambda u: get_user_role(u) is not None, login_url='/accounts/dang_nhap/')
 def booking_customer_reschedule(request, ma_lh):
@@ -331,6 +308,7 @@ def booking_customer_reschedule(request, ma_lh):
             time_part = str(lich_hen.gio_hen).split()[0]
             hour_min = time_part.split(':')
             h = int(hour_min[0])
+            # hour_min có nhiều hơn 1 phần tử
             m = int(hour_min[1]) if len(hour_min) > 1 else 0
 
             if 'p.m.' in str(lich_hen.gio_hen).lower() and h < 12:
@@ -338,8 +316,8 @@ def booking_customer_reschedule(request, ma_lh):
 
             appointment_dt = datetime.combine(datetime.strptime(str(lich_hen.ngay_hen), '%Y-%m-%d').date(),
                                               datetime.min.time().replace(hour=h, minute=m))
+            # Số giây chênh lệch
             time_difference = appointment_dt - datetime.now()
-
             if time_difference.total_seconds() < 3 * 3600:
                 messages.error(request,
                                "Không thể đổi lịch! Chỉ được phép thay đổi lịch hẹn trước ít nhất 3 tiếng so với giờ hẹn.")
@@ -422,7 +400,7 @@ def booking_customer_reschedule(request, ma_lh):
             elif 'noon' in db_time and target_hour_str == '12':
                 matched_bookings.append(b)
 
-        # Cộng tổng số khách đã đặt cùng khung giờ & cùng nhóm phòng (shampoo / massage).
+        # Đếm số lịch hẹn chiếm khung giờ
         dat_roi = 0
         for b in matched_bookings:
             is_b_shampoo = 'shampoo' in str(b.ma_dv.ten_dich_vu).lower()
@@ -485,12 +463,15 @@ def manage_activity_days(request):
         trang_thai='Đã khóa', ngay__year=year, ngay__month=month
     ).values_list('ngay', flat=True))
     cal = calendar.Calendar(firstweekday=0)
+    # Danh sách chứa tuần trong tháng
     calendar_matrix = []
     for week in cal.monthdatescalendar(year, month):
         week_row = []
         for day in week:
             is_locked = day in ngay_khoa_set
+            # Nếu is_locked là True thì lấy bản ghi NgayHoatDong của ngày đó để đọc lý do khóa
             obj = NgayHoatDong.objects.filter(ngay=day, trang_thai='Đã khóa').first() if is_locked else None
+            #  Thông tin chi tiết của ngày
             week_row.append({
                 'date': day,
                 'day_number': day.day,
@@ -501,9 +482,10 @@ def manage_activity_days(request):
         calendar_matrix.append(week_row)
 
     form = KhoaNgayForm()
+    # Lưu số lượng lịch hẹn bị ảnh hưởng
     pending_lock = None
-    # Xử lý khóa khoảng ngày, kiểm tra trùng khóa và lịch bị ảnh hưởng
     if request.method == 'POST' and 'btn_khoa_ngay' in request.POST:
+        # Nạp dữ liệu request.POST vào KhoaNgayForm.
         form = KhoaNgayForm(request.POST)
         if form.is_valid():
             start_date = form.cleaned_data['ngay_bat_dau']
@@ -511,20 +493,19 @@ def manage_activity_days(request):
             ly_do = form.cleaned_data['ly_do']
             if ly_do == 'Khác':
                 ly_do = (form.cleaned_data.get('nhap_ly_do') or '').strip()
-
             if not ly_do:
                 form.add_error('nhap_ly_do', 'Vui lòng nhập lý do chi tiết.')
             else:
                 # Mở transaction nguyên tử (atomic) để nhóm các thao tác đọc-khóa-ghi DB.
                 with transaction.atomic():
-                    # Chặn khóa trùng nếu có bất kỳ ngày nào trong khoảng đã 'Đã khóa'.
+
                     locked = NgayHoatDong.objects.select_for_update().filter(
                         ngay__range=(start_date, end_date), trang_thai='Đã khóa'
                     ).order_by('ngay').first()
                     if locked:
                         form.add_error(None, f'Ngày {locked.ngay:%d/%m/%Y} đã khóa. Vui lòng chọn khoảng khác.')
                     else:
-                        # Đếm lịch còn hiệu lực bị ảnh hưởng (không tính hủy/hoàn thành/xóa).
+
                         affected_count = LichHen.objects.filter(
                             ngay_hen__range=(start_date, end_date)
                         ).exclude(trang_thai__in=['Đã hủy', 'Hoàn thành', 'Đã xóa']).count()
@@ -533,11 +514,11 @@ def manage_activity_days(request):
                             pending_lock = {'count': affected_count}
                             messages.warning(request, f'Có {affected_count} lịch hẹn bị ảnh hưởng. Vui lòng xác nhận trước khi khóa.')
                         else:
-                            # Khóa lần lượt từng ngày từ start_date đến end_date.
                             days = (end_date - start_date).days + 1
-                            for i in range(days):
+                            # Duyệt lần lượt từng ngày từ start_date đến end_date.
+                            for i in range(days):  # Lặp `days` lần với `i` chạy từ 0 đến `days - 1`.
                                 # Tính ngày cụ thể của vòng lặp hiện tại.
-                                current_date = start_date + timedelta(days=i)
+                                current_date = start_date + timedelta(days=i)  # Cộng thêm `i` ngày vào `start_date` để ra ngày hiện tại.
                                 obj, created = NgayHoatDong.objects.get_or_create(
                                     ngay=current_date,
                                     defaults={
@@ -546,6 +527,7 @@ def manage_activity_days(request):
                                         'ly_do_khoa': ly_do,
                                     },
                                 )
+                                # Nếu bản ghi của ngày này đã tồn tại từ trước
                                 if not created:
                                     obj.trang_thai = 'Đã khóa'
                                     obj.ly_do_khoa = ly_do
@@ -555,6 +537,7 @@ def manage_activity_days(request):
         else:
             messages.error(request, 'Thông tin khóa ngày chưa hợp lệ. Vui lòng kiểm tra lại.')
 
+    # Truy vấn toàn bộ ngày đang 'Đã khóa', sắp xếp tăng dần theo ngay.
     ngay_da_khoa = NgayHoatDong.objects.filter(trang_thai='Đã khóa').order_by('ngay')
     context = {
         'ngay_da_khoa': ngay_da_khoa,
@@ -585,9 +568,9 @@ def unlock_activity_day(request, pk):
     ngay_hd.save()
     return redirect('bookings:quan_ly_ngay_hoat_dong')
 
-
 # API JSON kiểm tra số giường còn trống theo ngày, giờ và loại dịch vụ
 def api_check_bed_availability(request):
+    # Lấy tham số từ query string của request GET.
     ngay = request.GET.get('ngay')
     gio = request.GET.get('gio')
     loai_dv = request.GET.get('loai', 'massage')
@@ -605,9 +588,10 @@ def api_check_bed_availability(request):
     gio_clean = gio.strip().lower()
     tong_suc_chua = 6 if loai_dv == 'shampoo' else 30
 
+    # Bắt đầu khối try truy vấn và tính số giường trống.
     try:
+        # Lấy tất cả lịch hẹn đang chiếm khung giờ
         all_bookings = LichHen.objects.filter(ngay_hen=ngay_str).exclude(trang_thai__in=['Đã hủy', 'Đã xóa'])
-
         matched_bookings = []
         target_hour_str = gio_clean.split(':')[0]
 
@@ -633,7 +617,6 @@ def api_check_bed_availability(request):
     except Exception as e:
         print("Lỗi API kiểm tra giường:", e)
         return JsonResponse({'con_lai': tong_suc_chua, 'tong': tong_suc_chua})
-
 
 # Nhân viên/quản lý tạo lịch hẹn hộ khách hàng
 @staff_portal_only
@@ -675,6 +658,7 @@ def booking_staff_create(request):
             except (ValueError, TypeError):
                 messages.error(request, 'Ngày hẹn không đúng định dạng dd/mm/yyyy. Vui lòng chọn lại.')
                 return redirect('bookings:staff_booking_create')
+
             ngay_check = date_obj.strftime('%Y-%m-%d')
             if date_obj < timezone.localdate():
                 messages.error(request, 'Không thể đặt lịch vào ngày đã qua.')
@@ -687,12 +671,13 @@ def booking_staff_create(request):
                 messages.error(request, "Ngày bạn chọn hiện đang đóng cửa (Nghỉ lễ/Bảo trì).")
                 return redirect('bookings:staff_booking_create')
 
-            # Tìm và đối chiếu hồ sơ khách hàng theo mã chọn hoặc số điện thoại
+            # Nếu nhân viên có chọn khách hàng có sẵn
             if ma_kh_chon:
                 khach_hang = KhachHang.objects.filter(pk=ma_kh_chon).first()
                 if khach_hang is None:
                     messages.error(request, 'Khách hàng đã chọn không còn tồn tại. Vui lòng chọn lại.')
                     return redirect('bookings:staff_booking_create')
+                # Lấy an toàn số điện thoại
                 so_khach = getattr(getattr(khach_hang, 'ma_tk', None), 'so_dien_thoai', '')
                 if so_khach and sdt != so_khach:
                     messages.error(request, 'Số điện thoại không khớp khách hàng đã chọn. Vui lòng chọn lại.')
@@ -701,6 +686,7 @@ def booking_staff_create(request):
                 if not sdt:
                     messages.error(request, 'Vui lòng chọn khách hàng hoặc nhập số điện thoại.')
                     return redirect('bookings:staff_booking_create')
+                # Tìm KhachHang có tài khoản liên kết (ma_tk) mang số điện thoại sdt.
                 khach_hang = KhachHang.objects.filter(ma_tk__so_dien_thoai=sdt).first()
                 if khach_hang is None:
                     messages.error(request, 'Không tìm thấy tài khoản khách hàng với số điện thoại này. Vui lòng tạo hồ sơ khách hàng trước khi đặt lịch.')
@@ -761,6 +747,7 @@ def booking_staff_list(request):
         lich_hen_list = lich_hen_list.filter(trang_thai='Đã hủy')
 
     # Gom danh sách nhân viên phụ trách từ bảng phân công cho từng lịch
+    # Chuyển QuerySet lịch hẹn thành danh sách
     lich_hen_list = list(lich_hen_list)
     assignments_by_booking = {}
     if lich_hen_list:
@@ -770,6 +757,7 @@ def booking_staff_list(request):
             .select_related('ma_nv_phu_trach')
             .order_by('ngay_phan_cong', 'pk')
         )
+        # Gom các phân công vào danh sách theo từng lịch hẹn
         for assignment in assignments:
             assignments_by_booking.setdefault(assignment.ma_lh_id, []).append(
                 assignment.ma_nv_phu_trach
@@ -808,7 +796,7 @@ def booking_staff_detail(request, ma_lh):
         .order_by('ho_ten', 'pk')
     )
 
-    # Lấy danh sách nhân viên đã phân công (từ PhanCongLichHen, fallback LichHen.ma_nv).
+    # Lấy danh sách bản ghi phân công của lich_hen
     phan_cong_list = list(
         PhanCongLichHen.objects.filter(ma_lh=lich_hen)
         .select_related('ma_nv_phu_trach')
@@ -848,7 +836,7 @@ def booking_staff_complete(request, ma_lh):
 
     # Nhánh hủy lịch từ portal nhân viên
     if request.POST.get('booking_action') == 'cancel':
-        with transaction.atomic():
+        with transaction.atomic(): # Mở transaction nguyên tử cho thao tác kiểm tra và hủy lịch.
             lich_hen = get_object_or_404(LichHen.objects.select_for_update(), ma_lh=ma_lh)
             if lich_hen.trang_thai in ('Đã hủy', 'Hoàn thành', 'Đã xóa'):
                 messages.error(request, 'Lịch đã kết thúc hoặc hủy, không thể thao tác.')
@@ -972,7 +960,7 @@ def booking_admin_delete(request, ma_lh):
 def _thoi_luong_phut(lich_hen):
     # Tìm chuỗi chữ số liên tiếp đầu tiên (\d+) bên trong str(value or '').
     value = getattr(lich_hen.ma_dv, 'thoi_luong', None)
-    matched = re.search(r'\d+', str(value or ''))
+    matched = re.search(r'\d+', str(value or '')) # Nếu tìm thấy số thì ép sang int và lấy tối thiểu 1 phút
     return max(1, int(matched.group())) if matched else 150
 
 

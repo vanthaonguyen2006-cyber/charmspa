@@ -269,6 +269,7 @@
                    <div class="modal-dialog modal-dialog-centered modal-xl">
                        <div class="modal-content bk-c-div-07">
                            <form method="POST" class="customer-reschedule-form"
+                                 <!-- Lưu 5 thuộc tính để JS tính quỹ giường và reset lại khi đóng -->
                                  data-booking-id="{{ lich_hen.ma_lh }}"
                                  data-original-date="{{ lich_hen.ngay_hen|date:'d/m/Y' }}"
                                  data-original-time="{{ lich_hen.gio_hen|time:'H:i' }}"
@@ -289,7 +290,6 @@
                                    <input type="hidden" name="ma_dv_moi" id="input_ma_dv_moi_{{ lich_hen.ma_lh }}" value="{{ lich_hen.ma_dv.pk }}">
                                    <input type="hidden" name="gio_hen_moi" id="input_time_slot_{{ lich_hen.ma_lh }}" value="{{ lich_hen.gio_hen|time:'H:i' }}">
 
-
                                    <div class="row g-3">
                                        <!-- Cột trái trong popup đổi lịch: dịch vụ, ngày hẹn & khung giờ -->
                                        <div class="col-lg-8">
@@ -297,7 +297,7 @@
                                            <div class="mb-4">
                                                <div class="d-flex justify-content-between align-items-center mb-2">
                                                    <label class="form-label fw-bold text-uppercase text-secondary m-0 reschedule-section-label">
-1. Chọn dịch vụ trị liệu mới
+                                                        1. Chọn dịch vụ trị liệu mới
                                                    </label>
                                                    <!-- Nút mở danh sách tất cả dịch vụ trong popup -->
                                                    <button type="button" class="btn text-warning fw-bold p-0 border-0 bg-transparent small" onclick="toggleAllServices('{{ lich_hen.ma_lh }}')" id="btn_toggle_services_{{ lich_hen.ma_lh }}">
@@ -305,14 +305,15 @@
                                                    </button>
                                                </div>
 
-
                                                <small class="booking-inline-error" id="reschedule_service_error_{{ lich_hen.ma_lh }}" hidden></small>
                                                 <!-- Danh sách thẻ dịch vụ -->
+                                               <!-- Khung dịch vụ theo ma_lh để JS nhận diện, lưu thời lượng hiện tại để cập nhật tóm tắt và trạng thái thu gọn/mở rộng danh sách dịch vụ.-->
                                                 <div class="row g-3" id="service_container_{{ lich_hen.ma_lh }}" data-current-duration="{{ lich_hen.ma_dv.thoi_luong|default:150 }} phút" data-is-expanded="false">
                                                    {% if dich_vu_list %}
                                                        {% for dv in dich_vu_list %}
                                                        <div class="col-md-4 service-item-col {% if forloop.counter > 3 %}d-none{% endif %}">
                                                            {% with img_file_no=forloop.counter %}
+                                                           <!-- Tạo tất cả các thẻ -->
                                                            <div class="service-card-modal {% if lich_hen.ma_dv.pk == dv.pk %}selected{% endif %}"
                                                                 onclick="selectModalService(this, '{{ lich_hen.ma_lh }}', '{{ dv.pk }}', '{{ dv.ten_dich_vu|escapejs }}', '{{ dv.thoi_luong|default:150 }} phút', '{{ dv.gia_dich_vu|default:890000 }}đ')">
                                                                <img src="{% static 'images/services/service' %}{% if img_file_no <= 16 %}{{ img_file_no }}{% else %}1{% endif %}.jpg" alt="Dịch vụ">

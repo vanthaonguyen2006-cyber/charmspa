@@ -131,6 +131,7 @@ document.addEventListener('DOMContentLoaded', () => {
           <td>{{ lh.ma_dv.ten_dich_vu }}</td><td>{{ lh.ngay_hen|date:'d/m/Y' }}</td><td><span class="staff-booking-time"><i class="bi bi-clock bk-s-bi"></i><span>{{ lh.gio_hen|time:'H:i' }}</span></span></td><td>{{ lh.so_luong_khach }} khách</td>
           <!-- Cột nhân viên phụ trách & dữ liệu popover -->
           <td class="staff-assignees-cell">
+            <!-- Kiểm tra lịch hẹn có nhân viên phụ trách nào hay chưa. -->
             {% if lh.staff_assignees_count %}
               <button type="button" class="staff-assignees-trigger {% if lh.staff_assignees_missing %}staff-assignees-partial{% endif %}"
                       data-assignee-popover="assignees-{{ forloop.counter }}"
@@ -140,6 +141,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 {{ lh.staff_assignees_count }}/{{ lh.so_luong_khach }} nhân viên
                 <i class="bi bi-chevron-down staff-assignees-chevron"></i>
               </button>
+            <!-- Khối nguồn dữ liệu ẩn chứa nội dung sẽ hiển thị trong popover khi bấm nút. -->
               <div class="staff-assignees-popover-source" id="assignees-{{ forloop.counter }}" hidden>
                 <div class="staff-assignees-popover-heading">Nhân viên phụ trách</div>
                 <div class="staff-assignees-popover-subheading">
@@ -187,14 +189,11 @@ document.addEventListener('DOMContentLoaded', () => {
  const search=el('filterSearch'), date=el('filterDate'), service=el('filterService'), status=el('filterStatus'), staff=el('filterStaff');
  let cardFilter='';
  let applied={q:'',date:'',service:'',status:'',staff:''};
- // Lấy danh sách giá trị duy nhất theo thuộc tính data-*
  const unique=(key)=>[...new Set(rows.map(r=>r.dataset[key]).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'vi'));
-  // Chuẩn hóa tiếng Việt không dấu để so khớp tên dịch vụ
   const normalizeService = text => (text || '').normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D')
     .toLocaleLowerCase('vi').replace(/[^a-z0-9]+/g, ' ').trim();
-  // Kiểm tra tên dịch vụ thực tế có khớp với lựa chọn lọc hay không
-  const serviceMatches = (actual, choice) => {
+  const serviceMatches = (actual, choice) => { // So khớp tên dịch vụ thực tế với lựa chọn lọc (hỗ trợ bỏ dấu và từ khóa)
     const a = normalizeService(actual), b = normalizeService(choice);
     if (!a || !b) return false;
     if (a.includes(b) || b.includes(a)) return true;
@@ -210,18 +209,18 @@ document.addEventListener('DOMContentLoaded', () => {
     ];
     return keys.some(aliases => aliases.some(x => b.includes(x)) && aliases.some(x => a.includes(x)));
   };
-  for (const item of unique('service')) {
+  for (const item of unique('service')) { // Tự bổ sung tên dịch vụ từ bảng vào dropdown lọc nếu chưa có
     if (![...service.options].some(option => serviceMatches(item, option.value))) {
       service.add(new Option(item, item));
     }
   }
- for (const item of [...new Set(rows.flatMap(r => (r.dataset.staff || '').split(' | ').map(s => s.trim()).filter(Boolean)))].sort((a,b)=>a.localeCompare(b,'vi'))) staff.add(new Option(item,item));
+ for (const item of [...new Set(rows.flatMap(r => (r.dataset.staff || '').split(' | ').map(s => s.trim()).filter(Boolean)))].sort((a,b)=>a.localeCompare(b,'vi'))) staff.add(new Option(item,item)); // Đổ danh sách nhân viên duy nhất vào dropdown lọc nhân viên
  let page=1;const perPage=5;
  const today=new Date(),todayStr=[today.getFullYear(),String(today.getMonth()+1).padStart(2,'0'),String(today.getDate()).padStart(2,'0')].join('-');
- el('statToday').textContent=rows.filter(r=>r.dataset.date===todayStr).length;
-  el('statUnassigned').textContent=rows.filter(r=>r.dataset.assigned==='0').length;
+ el('statToday').textContent=rows.filter(r=>r.dataset.date===todayStr).length; // Cập nhật số lịch hẹn hôm nay lên thẻ thống kê
+  el('statUnassigned').textContent=rows.filter(r=>r.dataset.assigned==='0').length; // Cập nhật số lịch hẹn chưa phân công lên thẻ thống kê
  // Lọc danh sách và cập nhật bảng, số lượng, trạng thái thẻ thống kê & phân trang
- function refresh(){
+ function refresh(){ // Lọc dòng theo điều kiện, hiển thị theo trang hiện tại và cập nhật thống kê/phân trang
   const q=applied.q;
   const matched=rows.filter(r=>(!cardFilter || (cardFilter==='today' ? r.dataset.date===todayStr : r.dataset.assigned==='0'))&&(!q||r.dataset.search.toLocaleLowerCase('vi').includes(q))&&(!applied.date||r.dataset.date===applied.date)&&(!applied.service||serviceMatches(r.dataset.service,applied.service))&&(!applied.status||r.dataset.status===applied.status)&&(!applied.staff||(r.dataset.staff || '').split(' | ').includes(applied.staff)));
   const pages=Math.max(1,Math.ceil(matched.length/perPage));page=Math.min(page,pages);
@@ -239,14 +238,14 @@ document.addEventListener('DOMContentLoaded', () => {
   el('prevPage').disabled=page<=1;el('nextPage').disabled=page>=pages;
  }
  // Áp dụng các giá trị bộ lọc hiện tại
- const applyCurrentFilters=()=>{
+ const applyCurrentFilters=()=>{ // Áp dụng các ô lọc hiện tại và đưa bảng về trang 1
    applied={q:search.value.trim().toLocaleLowerCase('vi'),date:date.value,service:service.value,status:status.value,staff:staff.value};
    cardFilter='';page=1;refresh();
  };
  el('applyFilters').addEventListener('click',applyCurrentFilters);
  search.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();applyCurrentFilters();}});
- el('resetFilters').addEventListener('click',()=>{cardFilter='';applied={q:'',date:'',service:'',status:'',staff:''};search.value='';date.value='';service.value='';status.value='';staff.value='';page=1;refresh()});
- for (const [name,id] of [['today','filterTodayCard'],['unassigned','filterUnassignedCard']]) {
+ el('resetFilters').addEventListener('click',()=>{cardFilter='';applied={q:'',date:'',service:'',status:'',staff:''};search.value='';date.value='';service.value='';status.value='';staff.value='';page=1;refresh()}); // Xóa sạch bộ lọc và hiển thị lại từ trang 1
+ for (const [name,id] of [['today','filterTodayCard'],['unassigned','filterUnassignedCard']]) { // Lọc nhanh theo thẻ thống kê (hôm nay / chưa phân công)
    el(id).addEventListener('click', () => {
      cardFilter = cardFilter === name ? '' : name;
      search.value='';date.value='';service.value='';status.value='';staff.value='';
@@ -255,7 +254,7 @@ document.addEventListener('DOMContentLoaded', () => {
      document.querySelector('.staff-booking-page .table-frame').scrollIntoView({behavior:'smooth',block:'start'});
    });
  }
- el('prevPage').addEventListener('click',()=>{page--;refresh()});
+ el('prevPage').addEventListener('click',()=>{page--;refresh()}); // Chuyển trang trước/sau
  el('nextPage').addEventListener('click',()=>{page++;refresh()});
  refresh();
 })();
@@ -280,7 +279,7 @@ document.addEventListener('DOMContentLoaded', function () {
       customClass: 'staff-assignees-popover',
       html: true,
       sanitize: true,
-      content: () => {
+      content: () => { // Lấy nội dung danh sách nhân viên từ phần tử nguồn ẩn để gắn vào Popover
         const element = document.createElement('div');
         element.className = 'staff-assignees-popover-body';
         element.innerHTML = source.innerHTML;
@@ -290,7 +289,7 @@ document.addEventListener('DOMContentLoaded', function () {
     button.addEventListener('shown.bs.popover', () => button.setAttribute('aria-expanded', 'true'));
     button.addEventListener('hidden.bs.popover', () => button.setAttribute('aria-expanded', 'false'));
   });
-  document.addEventListener('click', event => {
+  document.addEventListener('click', event => { // Đóng Popover khi bấm ra ngoài
     if (event.target.closest('[data-assignee-popover], .staff-assignees-popover')) return;
     triggers.forEach(button => bootstrap.Popover.getInstance(button)?.hide());
   });
@@ -305,7 +304,7 @@ document.addEventListener('DOMContentLoaded', function () {
 document.addEventListener('DOMContentLoaded', () => {
   for (const selector of ['#filterDate']) {
     const input = document.querySelector(selector);
-    input?.addEventListener('click', () => {
+    input?.addEventListener('click', () => { // Mở hộp chọn ngày của trình duyệt khi click vào ô ngày
       try { if (input.showPicker) input.showPicker(); } catch (_) {}
     });
   }
@@ -313,3 +312,4 @@ document.addEventListener('DOMContentLoaded', () => {
 </script>
 
 {% endblock %}
+

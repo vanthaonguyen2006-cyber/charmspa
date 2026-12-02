@@ -50,6 +50,7 @@
                             {% for dv in dich_vu_list %}
                                 {% if forloop.counter <= 3 %}
                                 <div class="col-md-4">
+                                    <!-- Mỗi dịch vụ trên trang được gắn sẵn hàm selectService(...) kèm đúng thông tin của dịch vụ đó -->
                                     <div class="service-card" data-service-id="{{ dv.pk }}" onclick="selectService(this, '{{ dv.pk }}', '{{ dv.ten_dich_vu|escapejs }}', '{{ dv.thoi_luong }} phút', '{{ dv.gia_dich_vu }}đ')">
                                         <img src="{% static 'images/services/service' %}{{ forloop.counter }}.jpg" alt="Dịch vụ">
                                         <div class="fw-bold bk-c-div-21">{{ dv.ten_dich_vu }}</div>
@@ -186,7 +187,9 @@
                     {% if dich_vu_list %}
                         {% for dv in dich_vu_list %}
                         <div class="col-md-4">
-                            <div class="service-card" onclick="chooseFromModal('{{ dv.pk }}', '{{ dv.ten_dich_vu|escapejs }}', '{{ dv.thoi_luong }} phút', '{{ dv.gia_dich_vu }}đ', '{% static 'images/services/service' %}{% if forloop.counter <= 16 %}{{ forloop.counter }}{% else %}1{% endif %}.jpg')">
+                            <div class="service-card"
+                                 data-img="{% static 'images/services/service' %}{% if forloop.counter <= 16 %}{{ forloop.counter }}{% else %}1{% endif %}.jpg"
+                                 onclick="chooseFromModal('{{ dv.pk }}', '{{ dv.ten_dich_vu|escapejs }}', '{{ dv.thoi_luong }} phút', '{{ dv.gia_dich_vu }}đ', this.dataset.img)">
                                 <img src="{% static 'images/services/service' %}{% if forloop.counter <= 16 %}{{ forloop.counter }}{% else %}1{% endif %}.jpg" alt="Dịch vụ">
                                 <div class="fw-bold bk-c-div-21">{{ dv.ten_dich_vu }}</div>
                                 <small class="text-muted d-block">{{ dv.thoi_luong }} phút · {{ dv.gia_dich_vu }}đ</small>
