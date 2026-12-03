@@ -196,21 +196,6 @@
         </div>
     {% endif %}
 
-    <!-- THÔNG BÁO LỖI CHUNG -->
-    {% if form.non_field_errors %}
-        <div class="cp-flash-wrap" role="alert">
-            {% for error in form.non_field_errors %}
-                <div class="cp-flash-msg error">
-                    <div class="cp-flash-content">
-                        <span>⚠️</span>
-                        <span>{{ error }}</span>
-                    </div>
-                    <button type="button" class="cp-flash-close" onclick="this.parentElement.style.display='none'" aria-label="Đóng thông báo">&times;</button>
-                </div>
-            {% endfor %}
-        </div>
-    {% endif %}
-
     <!-- ================================================================= -->
     <!-- HỒ SƠ KHÁCH HÀNG (THÔNG TIN CÁ NHÂN)                             -->
     <!-- ================================================================= -->
@@ -318,9 +303,9 @@
                     {% if is_editing %}
                         <select name="gioi_tinh" class="w-full {% if form.gioi_tinh.errors %}is-invalid{% else %}bg-white border-amber-600 ring-1 ring-amber-600{% endif %} border rounded-xl px-4 py-3 text-gray-800 text-sm focus:outline-none transition">
                             <option value="" {% if not form.gioi_tinh.value %}selected{% endif %}>Chưa cập nhật</option>
-                            <option value="Nam" {% if form.gioi_tinh.value == 'Nam' or not form.gioi_tinh.value and khach_hang.gioi_tinh == 'Nam' %}selected{% endif %}>Nam</option>
-                            <option value="Nữ" {% if form.gioi_tinh.value == 'Nữ' or not form.gioi_tinh.value and khach_hang.gioi_tinh == 'Nữ' %}selected{% endif %}>Nữ</option>
-                            <option value="Khác" {% if form.gioi_tinh.value == 'Khác' or not form.gioi_tinh.value and khach_hang.gioi_tinh == 'Khác' %}selected{% endif %}>Khác</option>
+                            <option value="Nam" {% if form.gioi_tinh.value == 'Nam' %}selected{% endif %}>Nam</option>
+                            <option value="Nữ" {% if form.gioi_tinh.value == 'Nữ' %}selected{% endif %}>Nữ</option>
+                            <option value="Khác" {% if form.gioi_tinh.value == 'Khác' %}selected{% endif %}>Khác</option>
                         </select>
                         {% for error in form.gioi_tinh.errors %}
                             <span class="field-error-text">{{ error }}</span>

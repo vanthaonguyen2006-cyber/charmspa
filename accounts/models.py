@@ -117,14 +117,3 @@ def is_staff_portal_user(user):
 
 def is_customer_role(user):
     return get_user_role(user) == ROLE_CUSTOMER
-
-
-def sync_user_flags_with_role(user):
-    if user is None or user.is_superuser:
-        return False
-    if not user.is_staff and not user.is_superuser:
-        return False
-    user.is_staff = False
-    user.is_superuser = False
-    type(user).objects.filter(pk=user.pk).update(is_staff=False, is_superuser=False)
-    return True

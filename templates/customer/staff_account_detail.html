@@ -11,7 +11,7 @@
 {% block content %}
 <div class="account-detail-page">
 
-    <!-- Điều hướng breadcrumb -->
+    <!-- Điều hướng breadcrumb(diều hướng theo dòng chữ) -->
     <nav class="account-detail-breadcrumb" aria-label="Breadcrumb">
         <span>Charm Spa</span>
         <span aria-hidden="true">›</span>
@@ -86,7 +86,7 @@
         </div>
 
         <div class="summary-actions">
-            {% if not is_editing and can_edit_target|default:True %}
+            {% if not is_editing %}
                 <a class="btn-gold" href="?edit=1" id="btnHeadingEdit">
                     <i data-lucide="pencil" style="width: 16px; height: 16px;"></i>
                     Chỉnh sửa thông tin
@@ -108,7 +108,7 @@
                 <p>Thông tin hiện có trong hồ sơ tài khoản người dùng</p>
             </div>
 
-            {% if not is_editing and can_edit_target|default:True %}
+            {% if not is_editing %}
                 <a href="?edit=1" class="btn-edit-action" id="btnSectionEdit">
                     <i data-lucide="pencil" style="width: 15px; height: 15px;"></i>
                     Chỉnh sửa
@@ -165,7 +165,6 @@
                         {% for error in form.ho_ten.errors %}
                             <span class="field-error-text">{{ error }}</span>
                         {% endfor %}
-                        <span class="field-error-text" id="js_error_ho_ten" style="display: none;"></span>
                     </div>
 
                     <!-- 2. Tên đăng nhập (Chỉ đọc) -->
@@ -187,7 +186,6 @@
                         {% for error in form.so_dien_thoai.errors %}
                             <span class="field-error-text">{{ error }}</span>
                         {% endfor %}
-                        <span class="field-error-text" id="js_error_so_dien_thoai" style="display: none;"></span>
                     </div>
 
                     <!-- 4. Địa chỉ Email (Chỉnh sửa) -->
@@ -203,7 +201,6 @@
                         {% for error in form.email.errors %}
                             <span class="field-error-text">{{ error }}</span>
                         {% endfor %}
-                        <span class="field-error-text" id="js_error_email" style="display: none;"></span>
                     </div>
 
                     <!-- 5. Ngày sinh (Chỉnh sửa) -->
@@ -217,7 +214,6 @@
                         {% for error in form.ngay_sinh.errors %}
                             <span class="field-error-text">{{ error }}</span>
                         {% endfor %}
-                        <span class="field-error-text" id="js_error_ngay_sinh" style="display: none;"></span>
                     </div>
 
                     <!-- 6. Giới tính (Chỉnh sửa) -->
@@ -234,7 +230,6 @@
                         {% for error in form.gioi_tinh.errors %}
                             <span class="field-error-text">{{ error }}</span>
                         {% endfor %}
-                        <span class="field-error-text" id="js_error_gioi_tinh" style="display: none;"></span>
                     </div>
 
                     <!-- 7. Vai trò hệ thống -->
@@ -255,7 +250,6 @@
                         {% for error in form.vai_tro.errors %}
                             <span class="field-error-text">{{ error }}</span>
                         {% endfor %}
-                        <span class="field-error-text" id="js_error_vai_tro" style="display: none;"></span>
                     </div>
 
                     <!-- 8. Mã tài khoản (Chỉ đọc) -->
@@ -435,74 +429,6 @@
     <script>
         document.addEventListener('DOMContentLoaded', function () {
             if (window.lucide) window.lucide.createIcons();
-
-            // Kiểm tra tính hợp lệ dữ liệu ngay tại Frontend khi bấm Lưu
-            const inlineForm = document.getElementById('accountInlineEditForm');
-            if (inlineForm) {
-                inlineForm.addEventListener('submit', function (e) {
-                    let hasError = false;
-
-                    // Xóa các thông báo lỗi JS cũ
-                    ['ho_ten', 'so_dien_thoai', 'email', 'vai_tro', 'gioi_tinh', 'ngay_sinh'].forEach(function(field) {
-                        const inputEl = document.getElementById('id_' + field);
-                        const errEl = document.getElementById('js_error_' + field);
-                        if (inputEl) inputEl.classList.remove('is-invalid');
-                        if (errEl) {
-                            errEl.textContent = '';
-                            errEl.style.display = 'none';
-                        }
-                    });
-
-                    function showFieldError(field, msg) {
-                        const inputEl = document.getElementById('id_' + field);
-                        const errEl = document.getElementById('js_error_' + field);
-                        if (inputEl) inputEl.classList.add('is-invalid');
-                        if (errEl) {
-                            errEl.textContent = msg;
-                            errEl.style.display = 'block';
-                        }
-                        hasError = true;
-                    }
-
-                    // 1. Kiểm tra Họ và tên
-                    const hoTen = document.getElementById('id_ho_ten') ? document.getElementById('id_ho_ten').value.trim() : '';
-                    if (!hoTen) {
-                        showFieldError('ho_ten', 'Họ và tên không được để trống.');
-                    }
-
-                    // 2. Kiểm tra Số điện thoại (bắt buộc, 9-11 số)
-                    const sdt = document.getElementById('id_so_dien_thoai') ? document.getElementById('id_so_dien_thoai').value.trim() : '';
-                    const phoneRegex = /^[0-9]{9,11}$/;
-                    if (!sdt) {
-                        showFieldError('so_dien_thoai', 'Số điện thoại không được để trống.');
-                    } else if (!phoneRegex.test(sdt)) {
-                        showFieldError('so_dien_thoai', 'Số điện thoại không hợp lệ (phải từ 9 đến 11 chữ số).');
-                    }
-
-                    // 3. Kiểm tra Email (bắt buộc, định dạng email)
-                    const email = document.getElementById('id_email') ? document.getElementById('id_email').value.trim() : '';
-                    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-                    if (!email) {
-                        showFieldError('email', 'Email không được để trống.');
-                    } else if (!emailRegex.test(email)) {
-                        showFieldError('email', 'Địa chỉ email không đúng định dạng.');
-                    }
-
-                    // 4. Kiểm tra Ngày sinh (nếu có, không lớn hơn ngày hiện tại)
-                    const ngaySinh = document.getElementById('id_ngay_sinh') ? document.getElementById('id_ngay_sinh').value : '';
-                    if (ngaySinh) {
-                        const todayStr = new Date().toISOString().split('T')[0];
-                        if (ngaySinh > todayStr) {
-                            showFieldError('ngay_sinh', 'Ngày sinh không được lớn hơn ngày hiện tại.');
-                        }
-                    }
-
-                    // Nếu có lỗi, chặn submit và giữ nguyên các dữ liệu người dùng đã nhập
-                    if (hasError) {
-                        e.preventDefault();
-                    }
-                });
-            }
         });
     </script>
 {% endblock %}
